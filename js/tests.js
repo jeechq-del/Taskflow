@@ -284,15 +284,28 @@ probar("api.deleteTask acepta un 204 sin cuerpo", async () => {
 
 // --- 3. Pantalla ---
 
-probar("UI: render dibuja la tarjeta con el estado en español", async () => {
+probar("UI: render dibuja las 4 columnas de estado", async () => {
     const manager = new TaskManager(crearApiFalsa());
-    const tarea = await manager.addTask(crearTareaDePrueba());
 
     manager.render();
 
-    const tarjeta = document.querySelector(`#listaTareas [data-id="${tarea.id}"]`);
-    esperar(tarjeta !== null, "la tarjeta no aparece en la lista");
-    esperar(tarjeta.querySelector(".badge").textContent === "Por hacer", "el estado debería verse como 'Por hacer'");
+    const titulos = [...document.querySelectorAll("#listaTareas .board-column h2")].map((h) => h.textContent);
+    esperar(titulos.join(",") === "Por hacer,En proceso,Revisión,Hecho", `columnas inesperadas: ${titulos}`);
+});
+
+probar("UI: cada tarjeta aparece en la columna de su estado", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    const pendiente = await manager.addTask(crearTareaDePrueba());
+    const hecha = await manager.addTask({ ...crearTareaDePrueba(), estado: "DONE" });
+
+    manager.render();
+
+    esperar(document.querySelector(`.board-column[data-estado="TODO"] [data-id="${pendiente.id}"]`) !== null,
+        "la tarea TODO debería estar en 'Por hacer'");
+    esperar(document.querySelector(`.board-column[data-estado="DONE"] [data-id="${hecha.id}"]`) !== null,
+        "la tarea DONE debería estar en 'Hecho'");
+    esperar(document.querySelector('.board-column[data-estado="TODO"] .column-count').textContent === "1",
+        "el contador de 'Por hacer' debería ser 1");
 });
 
 probar("UI: el texto del usuario no se interpreta como HTML", async () => {
@@ -302,15 +315,24 @@ probar("UI: el texto del usuario no se interpreta como HTML", async () => {
     manager.render();
 
     esperar(document.querySelector("#listaTareas img") === null, "no debería crearse una etiqueta <img>");
-    esperar(document.querySelector("#listaTareas .card-title").textContent.includes("<img"), "debería verse como texto");
+    esperar(document.querySelector("#listaTareas .task-title").textContent.includes("<img"), "debería verse como texto");
 });
 
-probar("UI: sin tareas muestra un mensaje", async () => {
+probar("UI: una columna sin tareas muestra un mensaje", async () => {
     const manager = new TaskManager(crearApiFalsa());
 
     manager.render();
 
-    esperar(document.getElementById("listaTareas").textContent.includes("No hay tareas"), "falta el mensaje");
+    esperar(document.querySelector('.board-column[data-estado="REVIEW"]').textContent.includes("Sin tareas"), "falta el mensaje");
+});
+
+probar("UI: una tarea pendiente con fecha pasada se marca como vencida", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    await manager.addTask({ ...crearTareaDePrueba(), fechaDeEntrega: "2020-01-01" });
+
+    manager.render();
+
+    esperar(document.querySelector("#listaTareas .task-date").classList.contains("is-overdue"), "debería estar vencida");
 });
 
 // --- 4. Validación del formulario ---

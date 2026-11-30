@@ -4,97 +4,154 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TaskFlow</title>
+    <title>TaskFlow - Mi tablero</title>
     <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
 </head>
 
 <body data-page="tareas">
-    <header class="container pt-4">
-        <div class="d-flex justify-content-between align-items-center">
-            <h1 class="mb-0">TaskFlow</h1>
-            <div class="d-flex align-items-center gap-2">
-                <span class="text-muted">👋 Hola, <strong id="nombreUsuario"></strong></span>
-                <button id="btnCerrarSesion" class="btn btn-outline-secondary btn-sm">Cerrar sesión</button>
+    <!-- Barra superior -->
+    <header class="app-topbar">
+        <a href="index.html" class="brand"><span class="brand-mark"><i class="bi bi-kanban"></i></span>TaskFlow</a>
+
+        <!-- Búsqueda: se aplica en el backend (GET /api/tasks?search=...) -->
+        <div class="topbar-search">
+            <i class="bi bi-search"></i>
+            <label for="filtroBusqueda" class="visually-hidden">Buscar tareas por nombre</label>
+            <input type="search" class="form-control" id="filtroBusqueda" placeholder="Buscar tareas por nombre...">
+        </div>
+
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <button id="btnNuevaTarea" class="btn btn-primary" type="button">
+                <i class="bi bi-plus-lg me-1"></i><span class="d-none d-sm-inline">Nueva tarea</span>
+            </button>
+
+            <div class="dropdown">
+                <button class="user-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de usuario">
+                    <span class="avatar avatar-lg" id="avatarUsuario"></span>
+                    <i class="bi bi-chevron-down small text-secondary"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-2" style="min-width: 240px;">
+                    <div class="px-2 py-1">
+                        <div class="fw-bold text-dark" id="nombreUsuario"></div>
+                        <div class="small text-secondary text-truncate" id="emailUsuario"></div>
+                    </div>
+                    <hr class="dropdown-divider">
+                    <button id="btnCerrarSesion" class="dropdown-item text-danger" type="button">
+                        <i class="bi bi-box-arrow-right"></i>Cerrar sesión
+                    </button>
+                </div>
             </div>
         </div>
     </header>
-    <main class="container p-5">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <form id="formTarea" novalidate>
-                    <div class="mb-3">
-                        <label for="nombre" class="form-label">Nombre de la tarea</label>
-                        <input type="text" class="form-control" id="nombre" name="nombre" placeholder="nombre" required>
-                        <div class="invalid-feedback" id="error-nombre"></div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="descripcion" class="form-label">Descripción</label>
-                        <textarea rows="3" class="form-control" id="descripcion" name="descripcion" placeholder="descripción"
-                            required></textarea>
-                        <div class="invalid-feedback" id="error-descripcion"></div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="asignadoA" class="form-label">Asignado a</label>
-                        <input type="text" class="form-control" id="asignadoA" name="asignadoA" placeholder="nombre de una persona"
-                            required>
-                        <div class="invalid-feedback" id="error-asignadoA"></div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="fechaEntrega" class="form-label">Fecha de entrega</label>
-                        <input type="date" class="form-control" id="fechaEntrega" name="fechaEntrega" required>
-                        <div class="invalid-feedback" id="error-fechaEntrega"></div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="estado" class="form-label">Estado</label>
-                        <select class="form-select" id="estado" name="estado" required>
-                            <option value="" selected disabled>Selecciona una opción</option>
-                            <option value="TODO">Por hacer</option>
-                            <option value="IN_PROGRESS">En proceso</option>
-                            <option value="REVIEW">Revisión</option>
-                            <option value="DONE">Hecho</option>
-                        </select>
-                        <div class="invalid-feedback" id="error-estado"></div>
-                    </div>
-                    <div class="d-grid gap-2 col-6 mx-auto">
-                        <button id="btnGuardar" class="btn btn-primary" type="submit">Guardar tarea</button>
 
-                    </div>  
-                    <div id="errores" class="alert alert-danger d-none mt-4"></div>
-                </form>
-                
+    <main class="board-page">
+        <div class="board-header">
+            <div>
+                <h1>Mi tablero</h1>
+                <p class="text-secondary mb-0" id="resumenTareas">&nbsp;</p>
+            </div>
+
+            <!-- Filtro por estado: se aplica en el backend (GET /api/tasks?status=...) -->
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="status-chips" id="filtroEstado" role="group" aria-label="Filtrar por estado">
+                    <button type="button" class="chip active" data-estado="">Todas</button>
+                    <button type="button" class="chip" data-estado="TODO"><span class="status-dot"></span>Por hacer</button>
+                    <button type="button" class="chip" data-estado="IN_PROGRESS"><span class="status-dot"></span>En proceso</button>
+                    <button type="button" class="chip" data-estado="REVIEW"><span class="status-dot"></span>Revisión</button>
+                    <button type="button" class="chip" data-estado="DONE"><span class="status-dot"></span>Hecho</button>
+                </div>
+                <button id="btnLimpiarFiltros" class="btn btn-link btn-sm text-secondary d-none" type="button">
+                    <i class="bi bi-x-circle me-1"></i>Limpiar filtros
+                </button>
             </div>
         </div>
-        <!-- Filtros: se aplican en el backend (GET /api/tasks?status=...&search=...) -->
-        <section class="row mt-5 g-2 align-items-end" id="filtros">
-            <div class="col-md-6">
-                <label for="filtroBusqueda" class="form-label">Buscar por nombre</label>
-                <input type="search" class="form-control" id="filtroBusqueda" placeholder="Escribe parte del nombre...">
-            </div>
-            <div class="col-md-4">
-                <label for="filtroEstado" class="form-label">Filtrar por estado</label>
-                <select class="form-select" id="filtroEstado">
-                    <option value="">Todos los estados</option>
-                    <option value="TODO">Por hacer</option>
-                    <option value="IN_PROGRESS">En proceso</option>
-                    <option value="REVIEW">Revisión</option>
-                    <option value="DONE">Hecho</option>
-                </select>
-            </div>
-            <div class="col-md-2 d-grid">
-                <button id="btnLimpiarFiltros" class="btn btn-outline-secondary" type="button">Limpiar</button>
-            </div>
-        </section>
 
-        <section id="listaTareas" class="row mt-3 g-3"></section>
+        <!-- Tablero: las columnas y tarjetas las dibuja app.js -->
+        <section id="listaTareas" class="board" aria-live="polite"></section>
     </main>
-    <!-- Aquí aparecen las notificaciones (toasts) -->
-    <div id="contenedorToasts" class="toast-container position-fixed top-0 end-0 p-3"></div>
 
-    <footer class="text-center py-3 text-muted">
-      <small>TaskFlow</small>
-  </footer>
+    <!-- Modal para crear / editar una tarea -->
+    <div class="modal fade" id="modalTarea" tabindex="-1" aria-labelledby="tituloModalTarea" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="tituloModalTarea">Nueva tarea</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formTarea" novalidate>
+                        <div class="mb-3">
+                            <label for="nombre" class="form-label">Nombre de la tarea</label>
+                            <input type="text" class="form-control" id="nombre" name="nombre" placeholder="Ej: Preparar informe mensual" required>
+                            <div class="invalid-feedback" id="error-nombre"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="descripcion" class="form-label">Descripción</label>
+                            <textarea rows="3" class="form-control" id="descripcion" name="descripcion" placeholder="¿Qué hay que hacer?" required></textarea>
+                            <div class="invalid-feedback" id="error-descripcion"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="asignadoA" class="form-label">Asignado a</label>
+                            <input type="text" class="form-control" id="asignadoA" name="asignadoA" placeholder="Nombre y apellido" required>
+                            <div class="invalid-feedback" id="error-asignadoA"></div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label for="fechaEntrega" class="form-label">Fecha de entrega</label>
+                                <input type="date" class="form-control" id="fechaEntrega" name="fechaEntrega" required>
+                                <div class="invalid-feedback" id="error-fechaEntrega"></div>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="estado" class="form-label">Estado</label>
+                                <select class="form-select" id="estado" name="estado" required>
+                                    <option value="" disabled>Selecciona una opción</option>
+                                    <option value="TODO">Por hacer</option>
+                                    <option value="IN_PROGRESS">En proceso</option>
+                                    <option value="REVIEW">Revisión</option>
+                                    <option value="DONE">Hecho</option>
+                                </select>
+                                <div class="invalid-feedback" id="error-estado"></div>
+                            </div>
+                        </div>
+                        <div id="errores" class="alert alert-danger d-none mt-3 mb-0"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button id="btnEliminarDesdeModal" class="btn btn-outline-danger me-auto d-none" type="button">
+                        <i class="bi bi-trash3 me-1"></i>Eliminar
+                    </button>
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Cancelar</button>
+                    <button id="btnGuardar" class="btn btn-primary" type="submit" form="formTarea">Crear tarea</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación para eliminar -->
+    <div class="modal fade" id="modalConfirmar" tabindex="-1" aria-labelledby="tituloConfirmar" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-body text-center p-4">
+                    <div class="fs-1 text-danger mb-2"><i class="bi bi-trash3"></i></div>
+                    <h2 class="fs-5 fw-bold" id="tituloConfirmar">¿Eliminar tarea?</h2>
+                    <p class="text-secondary mb-4" id="textoConfirmar"></p>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-light flex-fill" type="button" data-bs-dismiss="modal">Cancelar</button>
+                        <button id="btnConfirmarEliminar" class="btn btn-danger flex-fill" type="button">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aquí aparecen las notificaciones (toasts) -->
+    <div id="contenedorToasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/auth.js"></script>

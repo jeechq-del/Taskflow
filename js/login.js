@@ -127,4 +127,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("formLogin").addEventListener("submit", enviarLogin);
     document.getElementById("formRegistro").addEventListener("submit", enviarRegistro);
+
+    // Al cambiar de pestaña, ocultamos el mensaje anterior
+    document.querySelectorAll(".auth-tabs [data-bs-toggle='tab']").forEach((tab) => {
+        tab.addEventListener("shown.bs.tab", ocultarAlerta);
+    });
+
+    // Botón del ojo: mostrar u ocultar la contraseña
+    document.querySelectorAll(".btn-ver-password").forEach((boton) => {
+        boton.addEventListener("click", () => {
+            const input = document.getElementById(boton.dataset.target);
+            const mostrar = input.type === "password";
+            input.type = mostrar ? "text" : "password";
+            boton.querySelector("i").className = mostrar ? "bi bi-eye-slash" : "bi bi-eye";
+            boton.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+        });
+    });
 });

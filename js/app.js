@@ -64,20 +64,18 @@ class TaskManager {
         this.tasks = this.tasks.filter((task) => task.id !== taskId);
     }
 
-    // Dibuja todas las tarjetas a partir de this.tasks
+    // Dibuja el tablero: una columna por estado con sus tarjetas
     render() {
         const contenedor = document.getElementById("listaTareas");
+        // Si se filtra por un estado, solo mostramos esa columna
+        const estadosVisibles = filtros.estado ? [filtros.estado] : Object.keys(ESTADOS);
+
+        contenedor.classList.toggle("board--single", estadosVisibles.length === 1);
         contenedor.innerHTML = "";
-
-        if (this.tasks.length === 0) {
-            const mensaje = hayFiltros() ? "No hay tareas que coincidan con los filtros." : "No hay tareas todavía.";
-            contenedor.innerHTML = `<p class="text-center text-muted">${mensaje}</p>`;
-            return;
+        for (const estado of estadosVisibles) {
+            contenedor.append(crearColumna(estado, this.getTasksWithStatus(estado)));
         }
-
-        for (const task of this.tasks) {
-            contenedor.append(crearTarjeta(task));
-        }
+        actualizarResumen(this.tasks);
     }
 }
 
@@ -248,42 +246,219 @@ function mostrarErrorApi(error) {
     }
 }
 
-function crearTarjeta(task) {
-    const tarjeta = document.createElement("div");
-    tarjeta.className = "col-md-4";
-    let botonCompletar = "";
-    if (task.estado !== "DONE") {
-        botonCompletar = `<button class="btn btn-success btn-sm btn-completar">Marcar como hecha</button>`;
+
+// =====================================================
+//  AYUDAS VISUALES (fechas, iniciales, colores)
+// =====================================================
+
+const COLORES_AVATAR = ["#7c3aed", "#2563eb", "#0e7490", "#047857", "#b45309", "#be185d", "#4338ca"];
+
+// "Jennyfer Choque" → "JC"
+function obtenerIniciales(nombre) {
+    const palabras = (nombre || "").trim().split(/\s+/).filter(Boolean);
+    const iniciales = palabras.slice(0, 2).map((palabra) => palabra[0].toUpperCase());
+    return iniciales.join("") || "?";
+}
+
+// El mismo nombre siempre tiene el mismo color
+function colorAvatar(nombre) {
+    let suma = 0;
+    for (const letra of nombre || "") {
+        suma += letra.charCodeAt(0);
     }
+    return COLORES_AVATAR[suma % COLORES_AVATAR.length];
+}
+
+function hoyIso() {
+    const hoy = new Date();
+    const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+    const dia = String(hoy.getDate()).padStart(2, "0");
+    return `${hoy.getFullYear()}-${mes}-${dia}`;
+}
+
+// "2026-12-05" → "5 dic" (o "5 dic 2027" si es de otro año)
+function formatearFecha(fechaIso) {
+    if (!fechaIso) {
+        return "";
+    }
+    const [anio, mes, dia] = fechaIso.split("-").map(Number);
+    const fecha = new Date(anio, mes - 1, dia);
+    const opciones = { day: "numeric", month: "short" };
+    if (anio !== new Date().getFullYear()) {
+        opciones.year = "numeric";
+    }
+    return fecha.toLocaleDateString("es-PE", opciones).replace(".", "");
+}
+
+// Devuelve "is-overdue" (vencida), "is-today" (vence hoy) o "" según la fecha
+function claseFecha(task) {
+    if (task.estado === "DONE" || !task.fechaDeEntrega) {
+        return "";
+    }
+    const hoy = hoyIso();
+    if (task.fechaDeEntrega < hoy) {
+        return "is-overdue";
+    }
+    return task.fechaDeEntrega === hoy ? "is-today" : "";
+}
+
+// =====================================================
+//  DIBUJO DEL TABLERO
+// =====================================================
+
+function crearColumna(estado, tareas) {
+    const columna = document.createElement("section");
+    columna.className = "board-column";
+    columna.dataset.estado = estado;
+    columna.setAttribute("aria-label", `Columna ${ESTADOS[estado]}`);
+
+    const vacio = hayFiltros()
+        ? `<div class="column-empty"><i class="bi bi-search"></i>Sin resultados</div>`
+        : `<div class="column-empty"><i class="bi bi-inbox"></i>Sin tareas<small>Arrastra una tarjeta aquí o usa +</small></div>`;
+
+    columna.innerHTML = `
+        <header class="column-header">
+          <span class="status-dot"></span>
+          <h2>${ESTADOS[estado]}</h2>
+          <span class="column-count">${tareas.length}</span>
+          <button class="column-add" type="button" data-estado="${estado}" aria-label="Agregar tarea en ${ESTADOS[estado]}">
+            <i class="bi bi-plus-lg"></i>
+          </button>
+        </header>
+        <div class="column-body" data-estado="${estado}"></div>
+    `;
+
+    const cuerpo = columna.querySelector(".column-body");
+    if (tareas.length === 0) {
+        cuerpo.innerHTML = vacio;
+    }
+    for (const task of tareas) {
+        cuerpo.append(crearTarjeta(task));
+    }
+    return columna;
+}
+
+function crearTarjeta(task) {
+    const tarjeta = document.createElement("article");
+    tarjeta.className = "task-card";
+    tarjeta.dataset.id = task.id;
+    tarjeta.dataset.estado = task.estado;
+    tarjeta.draggable = true;
+    tarjeta.tabIndex = 0;
+    tarjeta.setAttribute("aria-label", `Tarea: ${task.nombre}. Enter para editar.`);
+
+    const hecha = task.estado === "DONE";
+    const claseDeFecha = claseFecha(task);
+    const textoFecha = claseDeFecha === "is-overdue" ? "Vencida · " : claseDeFecha === "is-today" ? "Hoy · " : "";
+
+    // Opciones del menú "Mover a": todos los estados menos el actual
+    const opcionesMover = Object.keys(ESTADOS)
+        .filter((estado) => estado !== task.estado)
+        .map((estado) => `
+            <li><button class="dropdown-item btn-mover" type="button" data-estado="${estado}">
+              <span class="status-dot" data-estado="${estado}"></span>${ESTADOS[estado]}
+            </button></li>`)
+        .join("");
+
     tarjeta.innerHTML = `
-        <div class="card h-100 shadow-sm" data-estado="${escaparHtml(task.estado)}" data-id="${task.id}">
-          <div class="card-body">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              <h5 class="card-title mb-0">${escaparHtml(task.nombre)}</h5>
-              <span class="badge bg-dark">${escaparHtml(ESTADOS[task.estado] || task.estado)}</span>
-            </div>
-            <p class="card-text text-secondary">${escaparHtml(task.descripcion)}</p>
-            <p class="mb-1">👤 <strong>Asignado a:</strong> ${escaparHtml(task.asignadoA)}</p>
-            <p class="mb-0">📅 <strong>Entrega:</strong> ${escaparHtml(task.fechaDeEntrega)}</p>
+        <div class="task-card-top">
+          <button class="task-check btn-completar ${hecha ? "is-done" : ""}" type="button"
+            aria-label="${hecha ? "Reabrir tarea" : "Marcar como hecha"}" title="${hecha ? "Reabrir tarea" : "Marcar como hecha"}">
+            <i class="bi bi-check-lg"></i>
+          </button>
+          <h3 class="task-title">${escaparHtml(task.nombre)}</h3>
+          <div class="dropdown">
+            <button class="task-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+              aria-label="Opciones de la tarea" data-bs-popper-config='{"strategy":"fixed"}'>
+              <i class="bi bi-three-dots"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+              <li><button class="dropdown-item btn-editar" type="button"><i class="bi bi-pencil"></i>Editar</button></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><h6 class="dropdown-header">Mover a</h6></li>
+              ${opcionesMover}
+              <li><hr class="dropdown-divider"></li>
+              <li><button class="dropdown-item text-danger btn-eliminar" type="button"><i class="bi bi-trash3"></i>Eliminar</button></li>
+            </ul>
           </div>
-          <div class="card-footer bg-transparent d-flex justify-content-between align-items-center">
-            <small class="text-muted">ID: ${task.id}</small>
-            ${botonCompletar}
-            <button class="btn btn-outline-danger btn-sm btn-eliminar">Eliminar</button>
-          </div>
+        </div>
+        <p class="task-desc">${escaparHtml(task.descripcion)}</p>
+        <div class="task-meta">
+          <span class="task-date ${claseDeFecha}" title="Fecha de entrega: ${escaparHtml(task.fechaDeEntrega)}">
+            <i class="bi bi-calendar3"></i>${textoFecha}${escaparHtml(formatearFecha(task.fechaDeEntrega))}
+          </span>
+          <span class="task-assignee" title="Asignado a: ${escaparHtml(task.asignadoA)}">
+            <span class="avatar" style="background:${colorAvatar(task.asignadoA)}">${escaparHtml(obtenerIniciales(task.asignadoA))}</span>
+            <span class="task-assignee-name">${escaparHtml(task.asignadoA)}</span>
+          </span>
         </div>
     `;
     return tarjeta;
 }
 
+// Texto bajo el título: "6 tareas · 2 hechas" o "3 resultados"
+function actualizarResumen(tareas) {
+    const resumen = document.getElementById("resumenTareas");
+    if (!resumen) {
+        return;
+    }
+    const total = tareas.length;
+    if (hayFiltros()) {
+        resumen.textContent = `${total} ${total === 1 ? "resultado" : "resultados"} con los filtros aplicados`;
+        return;
+    }
+    const hechas = tareas.filter((task) => task.estado === "DONE").length;
+    resumen.textContent = `${total} ${total === 1 ? "tarea" : "tareas"} · ${hechas} ${hechas === 1 ? "hecha" : "hechas"}`;
+}
+
+// =====================================================
+//  MODAL DE CREAR / EDITAR
+// =====================================================
+
 // null = estamos creando; un número = estamos editando la tarea con ese id
 let idEditando = null;
+let idPorEliminar = null;
 
-// Pone el formulario otra vez en modo "Guardar"
-function salirModoEdicion() {
-    idEditando = null;
-    document.getElementById("btnGuardar").textContent = "Guardar tarea";
+function modalTarea() {
+    return bootstrap.Modal.getOrCreateInstance(document.getElementById("modalTarea"));
+}
+
+function modalConfirmar() {
+    return bootstrap.Modal.getOrCreateInstance(document.getElementById("modalConfirmar"));
+}
+
+function limpiarFormulario() {
     document.getElementById("formTarea").reset();
+    mostrarErrores([]);
+    limpiarCamposInvalidos();
+}
+
+function abrirModalCrear(estadoInicial = "TODO") {
+    idEditando = null;
+    limpiarFormulario();
+    document.getElementById("estado").value = estadoInicial;
+    document.getElementById("tituloModalTarea").textContent = "Nueva tarea";
+    document.getElementById("btnGuardar").textContent = "Crear tarea";
+    document.getElementById("btnEliminarDesdeModal").classList.add("d-none");
+    modalTarea().show();
+}
+
+function abrirModalEditar(id) {
+    const tarea = taskManager.getTaskById(id);
+    if (!tarea) {
+        return;
+    }
+    idEditando = id;
+    limpiarFormulario();
+    document.getElementById("nombre").value = tarea.nombre;
+    document.getElementById("descripcion").value = tarea.descripcion;
+    document.getElementById("asignadoA").value = tarea.asignadoA;
+    document.getElementById("fechaEntrega").value = tarea.fechaDeEntrega;
+    document.getElementById("estado").value = tarea.estado;
+    document.getElementById("tituloModalTarea").textContent = "Editar tarea";
+    document.getElementById("btnGuardar").textContent = "Guardar cambios";
+    document.getElementById("btnEliminarDesdeModal").classList.remove("d-none");
+    modalTarea().show();
 }
 
 function leerFormulario() {
@@ -314,7 +489,7 @@ async function guardarTarea(event) {
         }
         // Solo llegamos aquí si el backend respondió con éxito
         ponerCargando(btnGuardar, false);
-        salirModoEdicion();
+        modalTarea().hide();
         await refrescarLista();
         mostrarToast(creando ? "Tarea creada correctamente." : "Tarea actualizada correctamente.");
     } catch (error) {
@@ -323,61 +498,186 @@ async function guardarTarea(event) {
     }
 }
 
-async function clicEnLista(event) {
-    const card = event.target.closest(".card");
-    if (!card) {
+// =====================================================
+//  ACCIONES SOBRE LAS TARJETAS
+// =====================================================
+
+// Cambia el estado de una tarea (PUT) y redibuja el tablero
+async function moverTarea(id, nuevoEstado) {
+    const tarea = taskManager.getTaskById(id);
+    if (!tarea || tarea.estado === nuevoEstado) {
         return;
     }
-    const id = Number(card.dataset.id); // id que viene de la base de datos
-    const boton = event.target.closest("button");
+    const tarjeta = document.querySelector(`.task-card[data-id="${id}"]`);
+    if (tarjeta) {
+        tarjeta.classList.add("saving");
+    }
 
     try {
-        // Botón verde: marcar como hecha (PUT)
-        if (boton && boton.classList.contains("btn-completar")) {
-            ponerCargando(boton, true, "Guardando...");
-            await taskManager.updateTask(id, "DONE");
-            await refrescarLista();
+        await taskManager.updateTask(id, nuevoEstado);
+        await refrescarLista();
+        if (nuevoEstado === "DONE") {
             mostrarToast("Tarea marcada como hecha.");
-            return;
-        }
-
-        // Botón rojo: eliminar (DELETE)
-        if (boton && boton.classList.contains("btn-eliminar")) {
-            ponerCargando(boton, true, "Eliminando...");
-            await taskManager.deleteTask(id);
-            taskManager.render();
-            // Si borramos la tarea que estábamos editando, limpiamos el formulario
-            if (idEditando === id) {
-                salirModoEdicion();
-            }
-            mostrarToast("Tarea eliminada.");
-            return;
+        } else if (tarea.estado === "DONE") {
+            mostrarToast(`Tarea reabierta en "${ESTADOS[nuevoEstado]}".`);
+        } else {
+            mostrarToast(`Tarea movida a "${ESTADOS[nuevoEstado]}".`);
         }
     } catch (error) {
-        ponerCargando(boton, false);
+        taskManager.render();
         mostrarErrorApi(error);
+    }
+}
+
+function pedirConfirmacionEliminar(id) {
+    const tarea = taskManager.getTaskById(id);
+    if (!tarea) {
+        return;
+    }
+    idPorEliminar = id;
+    document.getElementById("textoConfirmar").textContent =
+        `Se eliminará "${tarea.nombre}". Esta acción no se puede deshacer.`;
+
+    // Bootstrap no permite dos modales a la vez: cerramos el de edición primero
+    const elementoModalTarea = document.getElementById("modalTarea");
+    if (elementoModalTarea.classList.contains("show")) {
+        elementoModalTarea.addEventListener("hidden.bs.modal", () => modalConfirmar().show(), { once: true });
+        modalTarea().hide();
+    } else {
+        modalConfirmar().show();
+    }
+}
+
+async function confirmarEliminar() {
+    const boton = document.getElementById("btnConfirmarEliminar");
+    const id = idPorEliminar;
+    ponerCargando(boton, true, "Eliminando...");
+
+    try {
+        await taskManager.deleteTask(id); // DELETE
+        ponerCargando(boton, false);
+        modalConfirmar().hide();
+        taskManager.render();
+        mostrarToast("Tarea eliminada.");
+    } catch (error) {
+        ponerCargando(boton, false);
+        modalConfirmar().hide();
+        mostrarErrorApi(error);
+    }
+}
+
+// Un solo listener de clics para todo el tablero
+function clicEnTablero(event) {
+    // Botón "+" de una columna
+    const botonAgregar = event.target.closest(".column-add");
+    if (botonAgregar) {
+        abrirModalCrear(botonAgregar.dataset.estado);
         return;
     }
 
-    // Clic en la tarjeta → cargar sus datos en el formulario
-    const tarea = taskManager.getTaskById(id);
-    document.getElementById("nombre").value = tarea.nombre;
-    document.getElementById("descripcion").value = tarea.descripcion;
-    document.getElementById("asignadoA").value = tarea.asignadoA;
-    document.getElementById("fechaEntrega").value = tarea.fechaDeEntrega;
-    document.getElementById("estado").value = tarea.estado;
+    const tarjeta = event.target.closest(".task-card");
+    if (!tarjeta) {
+        return;
+    }
+    const id = Number(tarjeta.dataset.id); // id que viene de la base de datos
 
-    idEditando = id;
-    document.getElementById("btnGuardar").textContent = "Actualizar";
-    mostrarErrores([]);
-    limpiarCamposInvalidos();
-    window.scrollTo({ top: 0, behavior: "smooth" }); // subir al formulario
+    // Opciones del menú "..."
+    if (event.target.closest(".btn-editar")) {
+        abrirModalEditar(id);
+        return;
+    }
+    const botonMover = event.target.closest(".btn-mover");
+    if (botonMover) {
+        moverTarea(id, botonMover.dataset.estado);
+        return;
+    }
+    if (event.target.closest(".btn-eliminar")) {
+        pedirConfirmacionEliminar(id);
+        return;
+    }
+    if (event.target.closest(".dropdown")) {
+        return; // clic en el botón "..." que abre el menú
+    }
+
+    // Casilla: marcar como hecha o reabrir
+    if (event.target.closest(".btn-completar")) {
+        const tarea = taskManager.getTaskById(id);
+        moverTarea(id, tarea.estado === "DONE" ? "TODO" : "DONE");
+        return;
+    }
+
+    // Clic en cualquier otra parte de la tarjeta → editar
+    abrirModalEditar(id);
 }
+
+// Con el teclado: Enter o espacio sobre una tarjeta la abre para editar
+function teclaEnTablero(event) {
+    const tarjeta = event.target;
+    if (tarjeta.classList && tarjeta.classList.contains("task-card") && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        abrirModalEditar(Number(tarjeta.dataset.id));
+    }
+}
+
+// ----- Arrastrar y soltar (drag & drop) entre columnas -----
+
+function activarArrastre(tablero) {
+    tablero.addEventListener("dragstart", (event) => {
+        const tarjeta = event.target.closest(".task-card");
+        if (!tarjeta) {
+            return;
+        }
+        event.dataTransfer.setData("text/plain", tarjeta.dataset.id);
+        event.dataTransfer.effectAllowed = "move";
+        tarjeta.classList.add("dragging");
+    });
+
+    tablero.addEventListener("dragend", (event) => {
+        const tarjeta = event.target.closest(".task-card");
+        if (tarjeta) {
+            tarjeta.classList.remove("dragging");
+        }
+        tablero.querySelectorAll(".drag-over").forEach((columna) => columna.classList.remove("drag-over"));
+    });
+
+    tablero.addEventListener("dragover", (event) => {
+        const columna = event.target.closest(".column-body");
+        if (!columna) {
+            return;
+        }
+        event.preventDefault(); // permite soltar aquí
+        event.dataTransfer.dropEffect = "move";
+        columna.classList.add("drag-over");
+    });
+
+    tablero.addEventListener("dragleave", (event) => {
+        const columna = event.target.closest(".column-body");
+        if (columna && !columna.contains(event.relatedTarget)) {
+            columna.classList.remove("drag-over");
+        }
+    });
+
+    tablero.addEventListener("drop", (event) => {
+        const columna = event.target.closest(".column-body");
+        if (!columna) {
+            return;
+        }
+        event.preventDefault();
+        columna.classList.remove("drag-over");
+        const id = Number(event.dataTransfer.getData("text/plain"));
+        moverTarea(id, columna.dataset.estado);
+    });
+}
+
+// =====================================================
+//  CARGA Y FILTROS
+// =====================================================
 
 async function cargarTareas() {
     const contenedor = document.getElementById("listaTareas");
+    contenedor.classList.remove("board--single");
     contenedor.innerHTML = `
-        <div class="text-center text-muted">
+        <div class="board-message">
           <span class="spinner-border spinner-border-sm me-2"></span>Cargando tareas...
         </div>`;
 
@@ -385,59 +685,109 @@ async function cargarTareas() {
         await taskManager.loadTasks(filtros); // GET
         taskManager.render();
     } catch (error) {
-        // Por ejemplo, el backend está apagado: lo mostramos en lugar de la lista
+        // Por ejemplo, el backend está apagado: lo mostramos en lugar del tablero
         contenedor.innerHTML = `
-            <div class="col-12">
-              <div class="alert alert-warning d-flex justify-content-between align-items-center mb-0">
-                <span>⚠️ ${escaparHtml(error.message)}</span>
+            <div class="board-message">
+              <div class="alert alert-warning d-inline-flex flex-wrap align-items-center gap-3 mb-0 text-start">
+                <i class="bi bi-wifi-off fs-4"></i>
+                <span>${escaparHtml(error.message)}</span>
                 <button id="btnReintentar" class="btn btn-sm btn-outline-dark">Reintentar</button>
               </div>
             </div>`;
         document.getElementById("btnReintentar").addEventListener("click", cargarTareas);
+        const resumen = document.getElementById("resumenTareas");
+        if (resumen) {
+            resumen.textContent = "Sin conexión con el servidor";
+        }
         mostrarToast(error.message, "danger");
     }
 }
 
+function actualizarFiltrosVisuales() {
+    document.querySelectorAll("#filtroEstado .chip").forEach((chip) => {
+        const activo = chip.dataset.estado === filtros.estado;
+        chip.classList.toggle("active", activo);
+        chip.setAttribute("aria-pressed", String(activo));
+    });
+    document.getElementById("btnLimpiarFiltros").classList.toggle("d-none", !hayFiltros());
+}
+
+function activarFiltros() {
+    // Chips de estado
+    document.getElementById("filtroEstado").addEventListener("click", (event) => {
+        const chip = event.target.closest(".chip");
+        if (!chip) {
+            return;
+        }
+        filtros.estado = chip.dataset.estado;
+        actualizarFiltrosVisuales();
+        cargarTareas();
+    });
+
+    // Búsqueda: espera a que dejes de escribir
+    let temporizadorBusqueda = null;
+    document.getElementById("filtroBusqueda").addEventListener("input", (event) => {
+        clearTimeout(temporizadorBusqueda);
+        temporizadorBusqueda = setTimeout(() => {
+            filtros.busqueda = event.target.value.trim();
+            actualizarFiltrosVisuales();
+            cargarTareas();
+        }, 400);
+    });
+
+    document.getElementById("btnLimpiarFiltros").addEventListener("click", () => {
+        clearTimeout(temporizadorBusqueda);
+        document.getElementById("filtroBusqueda").value = "";
+        filtros.estado = "";
+        filtros.busqueda = "";
+        actualizarFiltrosVisuales();
+        cargarTareas();
+    });
+}
+
+// =====================================================
+//  INICIO
+// =====================================================
+
 function iniciarApp() {
-    // Sin sesión no se puede ver la lista: vamos al login
+    // Sin sesión no se puede ver el tablero: vamos al login
     const sesion = obtenerSesion();
     if (!sesion) {
         window.location.href = "login.html";
         return;
     }
+    const avatar = document.getElementById("avatarUsuario");
+    avatar.textContent = obtenerIniciales(sesion.fullName);
+    avatar.style.background = colorAvatar(sesion.fullName);
     document.getElementById("nombreUsuario").textContent = sesion.fullName;
+    document.getElementById("emailUsuario").textContent = sesion.email;
     document.getElementById("btnCerrarSesion").addEventListener("click", cerrarSesion);
 
+    // Modal de tarea
+    document.getElementById("btnNuevaTarea").addEventListener("click", () => abrirModalCrear());
     document.getElementById("formTarea").addEventListener("submit", guardarTarea);
-    // ocultamos los errores al escribir
     document.getElementById("formTarea").addEventListener("input", () => {
         mostrarErrores([]);
         limpiarCamposInvalidos();
     });
-    // Filtros: el estado se aplica al cambiar; la búsqueda espera a que dejes de escribir
-    let temporizadorBusqueda = null;
-    document.getElementById("filtroEstado").addEventListener("change", (event) => {
-        filtros.estado = event.target.value;
-        cargarTareas();
+    const elementoModal = document.getElementById("modalTarea");
+    elementoModal.addEventListener("shown.bs.modal", () => document.getElementById("nombre").focus());
+    elementoModal.addEventListener("hidden.bs.modal", () => {
+        idEditando = null;
+        limpiarFormulario();
     });
-    document.getElementById("filtroBusqueda").addEventListener("input", (event) => {
-        clearTimeout(temporizadorBusqueda);
-        temporizadorBusqueda = setTimeout(() => {
-            filtros.busqueda = event.target.value.trim();
-            cargarTareas();
-        }, 400);
+    document.getElementById("btnEliminarDesdeModal").addEventListener("click", () => {
+        pedirConfirmacionEliminar(idEditando);
     });
-    document.getElementById("btnLimpiarFiltros").addEventListener("click", () => {
-        clearTimeout(temporizadorBusqueda);
-        document.getElementById("filtroEstado").value = "";
-        document.getElementById("filtroBusqueda").value = "";
-        filtros.estado = "";
-        filtros.busqueda = "";
-        cargarTareas();
-    });
+    document.getElementById("btnConfirmarEliminar").addEventListener("click", confirmarEliminar);
 
-    // un solo addEventListener en #listaTareas para todas las tarjetas
-    document.getElementById("listaTareas").addEventListener("click", clicEnLista);
+    // Tablero: un solo listener para todas las columnas y tarjetas
+    const tablero = document.getElementById("listaTareas");
+    tablero.addEventListener("click", clicEnTablero);
+    tablero.addEventListener("keydown", teclaEnTablero);
+    activarArrastre(tablero);
+
+    activarFiltros();
     cargarTareas();
 }
 

@@ -1,31 +1,816 @@
+/* =====================================================
+   TASKFLOW - Estilos
+   ===================================================== */
+
+/* ---------- Variables de diseño ---------- */
+:root {
+    --tf-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --tf-primary: #7c3aed;        /* violeta principal */
+    --tf-primary-hover: #6d28d9;
+    --tf-primary-soft: #f3efff;
+
+    --tf-ink: #0f172a;            /* títulos */
+    --tf-text: #334155;           /* texto normal */
+    --tf-muted: #64748b;          /* texto secundario */
+    --tf-bg: #f4f5fa;             /* fondo de la app */
+    --tf-surface: #ffffff;        /* tarjetas y paneles */
+    --tf-border: #e2e8f0;
+    --tf-danger: #dc2626;
+
+    /* Colores por estado: punto/borde, fondo suave y texto legible */
+    --st-todo: #94a3b8;     --st-todo-bg: #f1f5f9;     --st-todo-text: #475569;
+    --st-progress: #f59e0b; --st-progress-bg: #fef3c7; --st-progress-text: #92400e;
+    --st-review: #0ea5e9;   --st-review-bg: #e0f2fe;   --st-review-text: #075985;
+    --st-done: #22c55e;     --st-done-bg: #dcfce7;     --st-done-text: #166534;
+
+    --tf-radius: 12px;
+    --tf-radius-sm: 8px;
+    --tf-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --tf-shadow-hover: 0 6px 16px rgba(15, 23, 42, 0.10);
+    --tf-transition: 160ms ease;
+}
+
 body {
-    background-color: #eef2f7;
-  }
-/* Manito al pasar por la tarjeta: indica que se puede hacer clic para editar */
-  .card {
+    font-family: var(--tf-font);
+    color: var(--tf-text);
+    background-color: var(--tf-bg);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    color: var(--tf-ink);
+}
+
+/* ---------- Bootstrap con los colores de TaskFlow ---------- */
+.btn-primary {
+    --bs-btn-bg: var(--tf-primary);
+    --bs-btn-border-color: var(--tf-primary);
+    --bs-btn-hover-bg: var(--tf-primary-hover);
+    --bs-btn-hover-border-color: var(--tf-primary-hover);
+    --bs-btn-active-bg: var(--tf-primary-hover);
+    --bs-btn-active-border-color: var(--tf-primary-hover);
+    --bs-btn-disabled-bg: var(--tf-primary);
+    --bs-btn-disabled-border-color: var(--tf-primary);
+    --bs-btn-focus-shadow-rgb: 124, 58, 237;
+    font-weight: 600;
+}
+
+.btn {
+    border-radius: var(--tf-radius-sm);
+    transition: background-color var(--tf-transition), border-color var(--tf-transition),
+        color var(--tf-transition), box-shadow var(--tf-transition);
+}
+
+.form-control,
+.form-select {
+    border-radius: var(--tf-radius-sm);
+    border-color: var(--tf-border);
+    padding: 0.6rem 0.85rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--tf-primary);
+    box-shadow: 0 0 0 0.2rem rgba(124, 58, 237, 0.18);
+}
+
+.form-label {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--tf-ink);
+}
+
+:focus-visible {
+    outline: 2px solid var(--tf-primary);
+    outline-offset: 2px;
+}
+
+/* Logo */
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 1.25rem;
+    color: var(--tf-ink);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+}
+
+.brand-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--tf-primary);
+    color: #fff;
+    font-size: 1.1rem;
+}
+
+/* =====================================================
+   LOGIN / REGISTRO
+   ===================================================== */
+.auth-wrapper {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 100vh;
+}
+
+@media (min-width: 992px) {
+    .auth-wrapper {
+        grid-template-columns: 1.05fr 1fr;
+    }
+}
+
+/* Panel izquierdo con la marca (solo en pantallas grandes) */
+.auth-brand {
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 3rem;
+    background: var(--tf-primary);
+    color: #f5f3ff;
+}
+
+@media (min-width: 992px) {
+    .auth-brand {
+        display: flex;
+    }
+}
+
+.auth-brand .brand {
+    color: #fff;
+}
+
+.auth-brand .brand-mark {
+    background: #fff;
+    color: var(--tf-primary);
+}
+
+.auth-brand h1 {
+    color: #fff;
+    font-weight: 800;
+    font-size: 2.25rem;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    max-width: 30rem;
+}
+
+.auth-brand p {
+    color: #ede9fe;
+    font-size: 1.05rem;
+    max-width: 30rem;
+}
+
+.auth-benefits {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.auth-benefits li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: #f5f3ff;
+    font-weight: 500;
+}
+
+.auth-benefits i {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.16);
+}
+
+/* Mini tablero decorativo */
+.mini-board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    max-width: 30rem;
+    margin: 2rem 0;
+}
+
+.mini-column {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 0.6rem;
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+}
+
+.mini-column-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ede9fe;
+}
+
+.mini-card {
+    background: #fff;
+    border-radius: 7px;
+    padding: 0.5rem;
+    border-left: 3px solid var(--st-todo);
+}
+
+.mini-card span {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: #e2e8f0;
+}
+
+.mini-card span + span {
+    width: 60%;
+    margin-top: 5px;
+}
+
+.mini-card.progress-card { border-left-color: var(--st-progress); }
+.mini-card.done-card { border-left-color: var(--st-done); }
+
+/* Panel derecho con el formulario */
+.auth-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.25rem;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 420px;
+}
+
+.auth-card h2 {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/* Pestañas tipo "segmented control" */
+.auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    background: #e9e7f5;
+    border-radius: 10px;
+}
+
+.auth-tabs .nav-link {
+    border-radius: 8px;
+    color: var(--tf-muted);
+    font-weight: 600;
+    padding: 0.55rem;
+    width: 100%;
+    transition: background-color var(--tf-transition), color var(--tf-transition);
+}
+
+.auth-tabs .nav-link:hover {
+    color: var(--tf-ink);
+}
+
+.auth-tabs .nav-link.active {
+    background: var(--tf-surface);
+    color: var(--tf-primary);
+    box-shadow: var(--tf-shadow);
+}
+
+.auth-card .btn-lg {
+    font-size: 1rem;
+    padding: 0.7rem;
+}
+
+.btn-ver-password {
+    border-color: var(--tf-border);
+    color: var(--tf-muted);
+}
+
+.btn-ver-password:hover {
+    background: var(--tf-primary-soft);
+    color: var(--tf-primary);
+    border-color: var(--tf-border);
+}
+
+/* =====================================================
+   TABLERO (HOME)
+   ===================================================== */
+
+/* Barra superior */
+.app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--tf-surface);
+    border-bottom: 1px solid var(--tf-border);
+}
+
+.topbar-search {
+    position: relative;
+    flex: 1;
+    max-width: 420px;
+}
+
+.topbar-search i {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--tf-muted);
+    pointer-events: none;
+}
+
+.topbar-search .form-control {
+    padding-left: 2.4rem;
+    background: var(--tf-bg);
+    border-color: transparent;
+}
+
+.topbar-search .form-control:focus {
+    background: var(--tf-surface);
+}
+
+.user-button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 0;
+    background: transparent;
+    padding: 0.25rem 0.4rem;
+    border-radius: 999px;
+}
+
+.user-button:hover {
+    background: var(--tf-bg);
+}
+
+.avatar {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--tf-primary);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.avatar-lg {
+    width: 36px;
+    height: 36px;
+    font-size: 0.85rem;
+}
+
+/* Encabezado del tablero */
+.board-page {
+    padding: 1.5rem;
+}
+
+.board-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.board-header h1 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+/* Chips de filtro por estado */
+.status-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 36px;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--tf-border);
+    border-radius: 999px;
+    background: var(--tf-surface);
+    color: var(--tf-text);
+    font-size: 0.85rem;
+    font-weight: 600;
     cursor: pointer;
-  }
-/* Colores de las tarjetas según su estado */
-  .card[data-estado="TODO"] {
-    background-color: #e9ecef;
-    border-color: #adb5bd;
-  }
+    transition: background-color var(--tf-transition), border-color var(--tf-transition), color var(--tf-transition);
+}
 
-  .card[data-estado="IN_PROGRESS"] {
-    background-color: #fff3cd;
-    border-color: #ffc107;
-  }
+.chip:hover {
+    border-color: var(--tf-primary);
+    color: var(--tf-primary);
+}
 
-  .card[data-estado="REVIEW"] {
-    background-color: #cff4fc;
-    border-color: #0dcaf0;
-  }
+.chip.active {
+    background: var(--tf-primary);
+    border-color: var(--tf-primary);
+    color: #fff;
+}
 
-  .card[data-estado="DONE"] {
-    background-color: #d1e7dd;
-    border-color: #198754;
-  }
-/* La tarjeta del login no es clicable */
-.card-auth {
-    cursor: default;
+.chip.active .status-dot {
+    box-shadow: 0 0 0 2px #fff;
+}
+
+/* Punto de color de cada estado */
+.status-dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--st-todo);
+}
+
+[data-estado="TODO"] .status-dot, .status-dot[data-estado="TODO"] { background: var(--st-todo); }
+[data-estado="IN_PROGRESS"] .status-dot, .status-dot[data-estado="IN_PROGRESS"] { background: var(--st-progress); }
+[data-estado="REVIEW"] .status-dot, .status-dot[data-estado="REVIEW"] { background: var(--st-review); }
+[data-estado="DONE"] .status-dot, .status-dot[data-estado="DONE"] { background: var(--st-done); }
+
+/* Columnas */
+.board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(270px, 1fr));
+    gap: 1rem;
+    align-items: start;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+}
+
+.board.board--single {
+    grid-template-columns: minmax(270px, 380px);
+}
+
+.board-column {
+    display: flex;
+    flex-direction: column;
+    min-height: 60vh;
+    background: #eceef6;
+    border-radius: var(--tf-radius);
+    border-top: 4px solid var(--st-todo);
+}
+
+.board-column[data-estado="IN_PROGRESS"] { border-top-color: var(--st-progress); }
+.board-column[data-estado="REVIEW"] { border-top-color: var(--st-review); }
+.board-column[data-estado="DONE"] { border-top-color: var(--st-done); }
+
+.column-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 0.9rem 0.6rem;
+}
+
+.column-header h2 {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.column-count {
+    min-width: 24px;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--tf-surface);
+    color: var(--tf-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.column-add {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border: 0;
+    border-radius: var(--tf-radius-sm);
+    background: transparent;
+    color: var(--tf-muted);
+    transition: background-color var(--tf-transition), color var(--tf-transition);
+}
+
+.column-add:hover {
+    background: var(--tf-surface);
+    color: var(--tf-primary);
+}
+
+.column-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.25rem 0.65rem 0.75rem;
+    border-radius: 0 0 var(--tf-radius) var(--tf-radius);
+    transition: background-color var(--tf-transition);
+}
+
+/* Columna resaltada al arrastrar una tarjeta encima */
+.column-body.drag-over {
+    background: var(--tf-primary-soft);
+    outline: 2px dashed var(--tf-primary);
+    outline-offset: -6px;
+}
+
+.column-empty {
+    display: grid;
+    place-items: center;
+    gap: 0.25rem;
+    padding: 1.5rem 0.75rem;
+    border: 2px dashed #d5d9e6;
+    border-radius: var(--tf-radius-sm);
+    color: var(--tf-muted);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.column-empty i {
+    font-size: 1.25rem;
+}
+
+/* Tarjeta de tarea */
+.task-card {
+    position: relative;
+    padding: 0.85rem 0.9rem;
+    background: var(--tf-surface);
+    border-radius: var(--tf-radius-sm);
+    border-left: 4px solid var(--st-todo);
+    box-shadow: var(--tf-shadow);
+    cursor: pointer;
+    transition: box-shadow var(--tf-transition), opacity var(--tf-transition);
+}
+
+.task-card[data-estado="IN_PROGRESS"] { border-left-color: var(--st-progress); }
+.task-card[data-estado="REVIEW"] { border-left-color: var(--st-review); }
+.task-card[data-estado="DONE"] { border-left-color: var(--st-done); }
+
+/* Solo sombra al pasar el mouse (un transform aquí taparía el menú "..." con la tarjeta de abajo) */
+.task-card:hover {
+    box-shadow: var(--tf-shadow-hover);
+}
+
+/* La tarjeta con el menú abierto queda por encima de las demás */
+.task-card:has(.dropdown-menu.show) {
+    z-index: 5;
+}
+
+.task-card.dragging {
+    opacity: 0.45;
+}
+
+.task-card.saving {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.task-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+}
+
+/* Casilla para marcar como hecha */
+.task-check {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    border: 2px solid #cbd5e1;
+    border-radius: 6px;
+    background: var(--tf-surface);
+    color: transparent;
+    font-size: 0.85rem;
+    transition: background-color var(--tf-transition), border-color var(--tf-transition), color var(--tf-transition);
+}
+
+.task-check::after {
+    /* área táctil más grande sin cambiar el tamaño visual */
+    content: "";
+    position: absolute;
+    width: 40px;
+    height: 40px;
+}
+
+.task-check:hover {
+    border-color: var(--st-done);
+    color: var(--st-done);
+}
+
+.task-check.is-done {
+    background: var(--st-done);
+    border-color: var(--st-done);
+    color: #fff;
+}
+
+.task-title {
+    flex: 1;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.task-card[data-estado="DONE"] .task-title {
+    color: var(--tf-muted);
+    text-decoration: line-through;
+}
+
+.task-menu-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin: -4px -6px 0 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--tf-muted);
+}
+
+.task-menu-btn:hover,
+.task-menu-btn[aria-expanded="true"] {
+    background: var(--tf-bg);
+    color: var(--tf-ink);
+}
+
+.task-desc {
+    display: -webkit-box;
+    margin: 0.4rem 0 0.75rem;
+    overflow: hidden;
+    color: var(--tf-muted);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+}
+
+.task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.task-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+    background: var(--tf-bg);
+    color: var(--tf-text);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.task-date.is-overdue {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.task-date.is-today {
+    background: var(--st-progress-bg);
+    color: var(--st-progress-text);
+}
+
+.task-assignee {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 60%;
+    color: var(--tf-text);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.task-assignee-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.dropdown-item:active {
+    background: var(--tf-primary);
+}
+
+/* Etiqueta de estado (badge) */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--st-todo-bg);
+    color: var(--st-todo-text);
+}
+
+.status-badge[data-estado="IN_PROGRESS"] { background: var(--st-progress-bg); color: var(--st-progress-text); }
+.status-badge[data-estado="REVIEW"] { background: var(--st-review-bg); color: var(--st-review-text); }
+.status-badge[data-estado="DONE"] { background: var(--st-done-bg); color: var(--st-done-text); }
+
+/* Estado vacío / error / carga del tablero */
+.board-message {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--tf-muted);
+}
+
+/* Modal */
+.modal-content {
+    border: 0;
+    border-radius: var(--tf-radius);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--tf-border);
+}
+
+.modal-title {
+    font-weight: 800;
+}
+
+/* Responsive: en celular las columnas se desplazan de lado, como en Trello */
+@media (max-width: 767.98px) {
+    .app-topbar {
+        flex-wrap: wrap;
+        padding: 0.75rem 1rem;
+    }
+
+    .topbar-search {
+        order: 3;
+        max-width: none;
+        flex-basis: 100%;
+    }
+
+    .board-page {
+        padding: 1rem;
+    }
+
+    .board {
+        grid-template-columns: repeat(4, 85vw);
+        scroll-snap-type: x mandatory;
+    }
+
+    .board.board--single {
+        grid-template-columns: 1fr;
+    }
+
+    .board-column {
+        scroll-snap-align: start;
+        min-height: 50vh;
+    }
+}
+
+/* Respeta a quienes prefieren menos animación */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
+/* Mensajes que ocupan todo el ancho del tablero (cargando / sin conexión) */
+.board > .board-message {
+    grid-column: 1 / -1;
 }

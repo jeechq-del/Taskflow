@@ -8,7 +8,7 @@ El frontend en **JavaScript Vanilla** se comunica mediante `fetch` con una **API
 
 | Capa | Tecnología |
 |---|---|
-| Frontend | HTML, CSS (Bootstrap 5.3), JavaScript Vanilla (`fetch` + `async/await`) |
+| Frontend | HTML, CSS (Bootstrap 5.3 + Bootstrap Icons, fuente Plus Jakarta Sans), JavaScript Vanilla (`fetch` + `async/await`) |
 | Backend | Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Validation, Security), JJWT 0.13 |
 | Base de datos | MySQL 8.4 |
 | Pruebas | JUnit 5 + Mockito (backend), pruebas en el navegador (`tests.html`), colección de Postman |
@@ -18,14 +18,14 @@ El frontend en **JavaScript Vanilla** se comunica mediante `fetch` con una **API
 ```
 Taskflow/
 ├── frontend/
-│   ├── index.html          ← lista de tareas (requiere sesión)
+│   ├── index.html          ← tablero Kanban (requiere sesión)
 │   ├── login.html          ← iniciar sesión / crear cuenta
 │   ├── tests.html          ← pruebas unitarias del frontend
 │   ├── css/styles.css
 │   └── js/
 │       ├── auth.js         ← guarda el token de la sesión (sessionStorage)
 │       ├── api.js          ← TODAS las llamadas fetch al backend
-│       ├── app.js          ← clase TaskManager, formulario, tarjetas, filtros, toasts
+│       ├── app.js          ← clase TaskManager, tablero, modal, drag & drop, filtros, toasts
 │       ├── login.js        ← lógica de login y registro
 │       └── tests.js
 ├── backend/
@@ -153,6 +153,22 @@ Formato de error (por ejemplo, un 400):
 
 ---
 
+## Interfaz (tablero tipo Trello / ClickUp)
+
+- **Login y registro** en una pantalla dividida: la marca a la izquierda y el formulario con pestañas a la derecha. Incluye un botón para mostrar u ocultar la contraseña.
+- **Tablero Kanban** con una columna por estado: *Por hacer*, *En proceso*, *Revisión* y *Hecho*. Cada columna muestra su contador.
+- **Crear tarea** con el botón *Nueva tarea* o con el **+** de cada columna (el estado de esa columna viene preseleccionado). El formulario se abre en un modal.
+- **Cambiar de estado** de tres formas:
+  - arrastrando la tarjeta a otra columna (drag & drop);
+  - con el menú **…** → *Mover a* (sirve en celular y con teclado);
+  - con la casilla, que marca la tarea como hecha o la reabre.
+- **Editar** con un clic en la tarjeta (o Enter si la tarjeta tiene el foco). **Eliminar** desde el menú o desde el modal, siempre con confirmación.
+- **Tarjetas** con borde de color por estado, iniciales de la persona asignada y fecha resaltada si vence *Hoy* o ya está *Vencida*.
+- **Filtros** desde el backend: buscador en la barra superior y chips de estado. Al elegir un estado, solo se muestra esa columna.
+- **Responsive:** en celular las columnas se deslizan de lado.
+
+Cada cambio se hace con `PUT`, `POST` o `DELETE` contra la API, y la pantalla se actualiza solo cuando el backend responde con éxito.
+
 ## Manejo de errores en el frontend
 
 - Validación del formulario antes de enviar, con mensajes debajo de cada campo.
@@ -167,7 +183,7 @@ Formato de error (por ejemplo, un 400):
 | Qué | Cómo |
 |---|---|
 | Backend (16 pruebas JUnit + Mockito) | `cd backend && ./mvnw test` |
-| Frontend (19 pruebas, no necesitan backend) | Abrir `frontend/tests.html` con Live Server |
+| Frontend (21 pruebas, no necesitan backend) | Abrir `frontend/tests.html` con Live Server |
 | API (18 peticiones, 27 asserts de códigos HTTP) | Postman → *Import* → `backend/postman/TaskFlow.postman_collection.json` → *Run collection* |
 
 Prueba manual completa: crear tarea → marcar como hecha → eliminar → F5. Después revisa la tabla con las consultas de `docs/base-de-datos.md`.
