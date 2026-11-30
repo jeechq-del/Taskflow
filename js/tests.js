@@ -1,9 +1,9 @@
-
 //  PRUEBAS UNITARIAS DE TASKFLOW
-
+//  No llaman al backend real: usan una API falsa y un fetch simulado.
 
 let pasaron = 0;
 let fallaron = 0;
+const pruebas = [];
 
 // Revisa una condición. Si es false, lanza un error con el mensaje.
 function esperar(condicion, mensaje) {
@@ -12,23 +12,28 @@ function esperar(condicion, mensaje) {
     }
 }
 
-// Ejecuta una prueba 
+// Registra una prueba (puede ser async)
 function probar(nombre, funcionDePrueba) {
-    const item = document.createElement("li");
-    item.className = "list-group-item";
+    pruebas.push({ nombre, funcionDePrueba });
+}
 
-    try {
-        funcionDePrueba();
-        item.textContent = `✅ ${nombre}`;
-        item.classList.add("list-group-item-success");
-        pasaron++;
-    } catch (error) {
-        item.textContent = `❌ ${nombre} → ${error.message}`;
-        item.classList.add("list-group-item-danger");
-        fallaron++;
+async function ejecutarPruebas() {
+    for (const { nombre, funcionDePrueba } of pruebas) {
+        const item = document.createElement("li");
+        item.className = "list-group-item";
+        try {
+            await funcionDePrueba();
+            item.textContent = `✅ ${nombre}`;
+            item.classList.add("list-group-item-success");
+            pasaron++;
+        } catch (error) {
+            item.textContent = `❌ ${nombre} → ${error.message}`;
+            item.classList.add("list-group-item-danger");
+            fallaron++;
+        }
+        document.getElementById("resultados").append(item);
     }
-
-    document.getElementById("resultados").append(item);
+    document.getElementById("resumen").textContent = `Pasaron: ${pasaron} ✅   Fallaron: ${fallaron} ❌`;
 }
 
 // Una tarea para no repetir lo mismo en cada prueba.
@@ -38,90 +43,299 @@ function crearTareaDePrueba() {
         descripcion: "Descripción de prueba larga",
         asignadoA: "Jennyfer Prueba",
         fechaDeEntrega: "2026-12-01",
-        estado: "POR HACER",
+        estado: "TODO",
     };
 }
 
-// Las pruebas de pantalla llaman a save() y tocan localStorage.
-// Hacemos una copia de seguridad para no perder tus tareas reales.
-const copiaTareas = localStorage.getItem("tareas");
-const copiaId = localStorage.getItem("currentId");
+// API falsa: guarda las tareas en un array, como si fuera el backend
+function crearApiFalsa() {
+    let siguienteId = 1;
+    let tareas = [];
+    return {
+        ultimosFiltros: null,
+        async getTasks(filtros = {}) {
+            this.ultimosFiltros = filtros;
+            return tareas.map((t) => ({ ...t }));
+        },
+        async createTask(tarea) {
+            const creada = { ...tarea, id: siguienteId++ };
+            tareas.push(creada);
+            return { ...creada };
+        },
+        async updateTask(id, datos) {
+            const index = tareas.findIndex((t) => t.id === id);
+            if (index === -1) {
+                throw new ApiError(`No existe una tarea con id ${id}.`, 404);
+            }
+            tareas[index] = { ...datos, id };
+            return { ...tareas[index] };
+        },
+        async deleteTask(id) {
+            if (!tareas.some((t) => t.id === id)) {
+                throw new ApiError(`No existe una tarea con id ${id}.`, 404);
+            }
+            tareas = tareas.filter((t) => t.id !== id);
+        },
+    };
+}
 
-// --- 1. Pruebas de la clase TaskManager ---
-// Cada prueba usa un TaskManager NUEVO y vacío, así no se mezclan.
+// Reemplaza window.fetch por una función que responde lo que le digamos
+async function conFetchSimulado(responder, prueba) {
+    const fetchOriginal = window.fetch;
+    const llamadas = [];
+    window.fetch = async (url, opciones) => {
+        llamadas.push({ url, opciones });
+        return responder(url, opciones);
+    };
+    try {
+        await prueba(llamadas);
+    } finally {
+        window.fetch = fetchOriginal;
+    }
+}
 
-probar("addTask agrega una tarea con id 1", () => {
-    const manager = new TaskManager();
+function respuestaJson(status, cuerpo) {
+    return new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    });
+}
 
-    manager.addTask(crearTareaDePrueba());
+// Guardamos la sesión real (si la hay) para no perderla con las pruebas
+const copiaSesion = sessionStorage.getItem(CLAVE_SESION);
+
+// --- 1. Clase TaskManager (con API falsa) ---
+
+probar("addTask agrega la tarea con el id que devuelve el backend", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+
+    const tarea = await manager.addTask(crearTareaDePrueba());
 
     esperar(manager.tasks.length === 1, "debería haber 1 tarea");
-    esperar(manager.tasks[0].id === 1, "el id debería ser 1");
+    esperar(tarea.id === 1, "el id debería ser 1");
     esperar(manager.tasks[0].nombre === "Tarea de prueba", "el nombre no coincide");
 });
 
-probar("deleteTask elimina la tarea", () => {
-    const manager = new TaskManager();
-    const tarea = manager.addTask(crearTareaDePrueba());
+probar("deleteTask elimina la tarea", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    const tarea = await manager.addTask(crearTareaDePrueba());
 
-    manager.deleteTask(tarea.id);
+    await manager.deleteTask(tarea.id);
 
     esperar(manager.tasks.length === 0, "debería quedar 0 tareas");
 });
 
-probar("updateTask cambia el estado", () => {
-    const manager = new TaskManager();
-    const tarea = manager.addTask(crearTareaDePrueba());
+probar("updateTask cambia el estado a DONE", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    const tarea = await manager.addTask(crearTareaDePrueba());
 
-    manager.updateTask(tarea.id, "HECHO");
+    await manager.updateTask(tarea.id, "DONE");
 
-    esperar(manager.getTaskById(tarea.id).estado === "HECHO", "el estado debería ser HECHO");
+    esperar(manager.getTaskById(tarea.id).estado === "DONE", "el estado debería ser DONE");
 });
 
-probar("assignTask cambia la persona asignada", () => {
-    const manager = new TaskManager();
-    const tarea = manager.addTask(crearTareaDePrueba());
+probar("assignTask cambia la persona asignada", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    const tarea = await manager.addTask(crearTareaDePrueba());
 
-    manager.assignTask(tarea.id, "Maria Lopez");
+    await manager.assignTask(tarea.id, "Maria Lopez");
 
     esperar(manager.getTaskById(tarea.id).asignadoA === "Maria Lopez", "asignadoA debería ser Maria Lopez");
 });
 
-// Usamos el taskManager real de app.js, porque el botón Eliminar lo usa.
+probar("editTask actualiza todos los datos", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    const tarea = await manager.addTask(crearTareaDePrueba());
 
-probar("UI: al agregar, la tarjeta aparece en #listaTareas", () => {
-    const tarea = taskManager.addTask(crearTareaDePrueba());
+    await manager.editTask(tarea.id, { ...crearTareaDePrueba(), nombre: "Nombre nuevo" });
 
-    taskManager.render();
+    esperar(manager.getTaskById(tarea.id).nombre === "Nombre nuevo", "el nombre debería cambiar");
+});
+
+probar("loadTasks trae las tareas y envía los filtros", async () => {
+    const apiFalsa = crearApiFalsa();
+    await apiFalsa.createTask(crearTareaDePrueba());
+    const manager = new TaskManager(apiFalsa);
+
+    await manager.loadTasks({ estado: "DONE", busqueda: "x" });
+
+    esperar(manager.tasks.length === 1, "debería cargar 1 tarea");
+    esperar(apiFalsa.ultimosFiltros.estado === "DONE", "debería enviar el filtro de estado");
+});
+
+probar("si el backend falla, la tarea NO se borra de la lista", async () => {
+    const apiFalsa = crearApiFalsa();
+    const manager = new TaskManager(apiFalsa);
+    const tarea = await manager.addTask(crearTareaDePrueba());
+    apiFalsa.deleteTask = async () => {
+        throw new ApiError("Servidor caído", 0);
+    };
+
+    let huboError = false;
+    try {
+        await manager.deleteTask(tarea.id);
+    } catch (error) {
+        huboError = true;
+    }
+
+    esperar(huboError, "debería propagar el error");
+    esperar(manager.tasks.length === 1, "la tarea debería seguir en la lista");
+});
+
+// --- 2. Servicio api.js (con fetch simulado) ---
+
+probar("api.getTasks convierte los campos del backend al formato del frontend", async () => {
+    await conFetchSimulado(
+        () => respuestaJson(200, [{ id: 7, name: "Informe", description: "Desc", assignedTo: "Ana", dueDate: "2026-12-05", status: "REVIEW" }]),
+        async () => {
+            const tareas = await api.getTasks();
+            esperar(tareas[0].id === 7, "id");
+            esperar(tareas[0].nombre === "Informe", "nombre");
+            esperar(tareas[0].asignadoA === "Ana", "asignadoA");
+            esperar(tareas[0].fechaDeEntrega === "2026-12-05", "fechaDeEntrega");
+            esperar(tareas[0].estado === "REVIEW", "estado");
+        }
+    );
+});
+
+probar("api.getTasks arma la URL con los filtros", async () => {
+    await conFetchSimulado(
+        () => respuestaJson(200, []),
+        async (llamadas) => {
+            await api.getTasks({ estado: "DONE", busqueda: "informe mensual" });
+            esperar(llamadas[0].url.endsWith("/tasks?status=DONE&search=informe+mensual"), `URL inesperada: ${llamadas[0].url}`);
+        }
+    );
+});
+
+probar("api.createTask hace POST con JSON y envía el token", async () => {
+    guardarSesion({ token: "token-de-prueba", fullName: "Prueba", email: "p@test.com" });
+    await conFetchSimulado(
+        (url, opciones) => respuestaJson(201, { id: 1, ...JSON.parse(opciones.body) }),
+        async (llamadas) => {
+            await api.createTask(crearTareaDePrueba());
+            const { opciones } = llamadas[0];
+            const cuerpo = JSON.parse(opciones.body);
+            esperar(opciones.method === "POST", "debería ser POST");
+            esperar(opciones.headers["Content-Type"] === "application/json", "falta Content-Type");
+            esperar(opciones.headers.Authorization === "Bearer token-de-prueba", "falta el token");
+            esperar(cuerpo.name === "Tarea de prueba" && cuerpo.status === "TODO", "el cuerpo no está en formato del backend");
+        }
+    );
+    borrarSesion();
+});
+
+probar("api: un 400 devuelve ApiError con los errores por campo", async () => {
+    await conFetchSimulado(
+        () => respuestaJson(400, { message: "Hay campos con errores.", fieldErrors: { name: "Muy corto" } }),
+        async () => {
+            try {
+                await api.createTask(crearTareaDePrueba());
+                throw new Error("debería haber fallado");
+            } catch (error) {
+                esperar(error instanceof ApiError, "debería ser ApiError");
+                esperar(error.status === 400, "status 400");
+                esperar(error.fieldErrors.name === "Muy corto", "falta el error del campo name");
+            }
+        }
+    );
+});
+
+probar("api: un 404 devuelve el mensaje del servidor", async () => {
+    await conFetchSimulado(
+        () => respuestaJson(404, { message: "No existe una tarea con id 99." }),
+        async () => {
+            try {
+                await api.deleteTask(99);
+                throw new Error("debería haber fallado");
+            } catch (error) {
+                esperar(error.status === 404, "status 404");
+                esperar(error.message === "No existe una tarea con id 99.", "mensaje del servidor");
+            }
+        }
+    );
+});
+
+probar("api: si el servidor está apagado, avisa con status 0", async () => {
+    await conFetchSimulado(
+        () => {
+            throw new TypeError("Failed to fetch");
+        },
+        async () => {
+            try {
+                await api.getTasks();
+                throw new Error("debería haber fallado");
+            } catch (error) {
+                esperar(error.status === 0, "status 0");
+                esperar(error.message.includes("No se pudo conectar"), "mensaje de conexión");
+            }
+        }
+    );
+});
+
+probar("api.deleteTask acepta un 204 sin cuerpo", async () => {
+    await conFetchSimulado(
+        () => new Response(null, { status: 204 }),
+        async () => {
+            await api.deleteTask(1);
+        }
+    );
+});
+
+// --- 3. Pantalla ---
+
+probar("UI: render dibuja la tarjeta con el estado en español", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    const tarea = await manager.addTask(crearTareaDePrueba());
+
+    manager.render();
 
     const tarjeta = document.querySelector(`#listaTareas [data-id="${tarea.id}"]`);
     esperar(tarjeta !== null, "la tarjeta no aparece en la lista");
+    esperar(tarjeta.querySelector(".badge").textContent === "Por hacer", "el estado debería verse como 'Por hacer'");
 });
 
-probar("UI: al eliminar, la tarjeta desaparece de #listaTareas", () => {
-    const tarea = taskManager.addTask(crearTareaDePrueba());
-    taskManager.render();
+probar("UI: el texto del usuario no se interpreta como HTML", async () => {
+    const manager = new TaskManager(crearApiFalsa());
+    await manager.addTask({ ...crearTareaDePrueba(), nombre: "<img src=x onerror=alert(1)>" });
 
-    // hacemos clic en su botón Eliminar
-    const tarjeta = document.querySelector(`#listaTareas [data-id="${tarea.id}"]`);
-    tarjeta.querySelector(".btn-eliminar").click();
+    manager.render();
 
-    const tarjetaDespues = document.querySelector(`#listaTareas [data-id="${tarea.id}"]`);
-    esperar(tarjetaDespues === null, "la tarjeta sigue en la lista");
+    esperar(document.querySelector("#listaTareas img") === null, "no debería crearse una etiqueta <img>");
+    esperar(document.querySelector("#listaTareas .card-title").textContent.includes("<img"), "debería verse como texto");
 });
 
-// --- 3. Devolver tus tareas reales a localStorage ---
-if (copiaTareas === null) {
-    localStorage.removeItem("tareas");
-} else {
-    localStorage.setItem("tareas", copiaTareas);
-}
-if (copiaId === null) {
-    localStorage.removeItem("currentId");
-} else {
-    localStorage.setItem("currentId", copiaId);
-}
+probar("UI: sin tareas muestra un mensaje", async () => {
+    const manager = new TaskManager(crearApiFalsa());
 
-// --- 4. Resumen ---
-document.getElementById("resumen").textContent =
-    `Pasaron: ${pasaron} ✅   Fallaron: ${fallaron} ❌`;
+    manager.render();
+
+    esperar(document.getElementById("listaTareas").textContent.includes("No hay tareas"), "falta el mensaje");
+});
+
+// --- 4. Validación del formulario ---
+
+probar("validateTaskForm rechaza el formulario vacío", async () => {
+    document.getElementById("formTarea").reset();
+
+    esperar(validateTaskForm() === false, "debería ser inválido");
+});
+
+probar("validateTaskForm acepta datos correctos", async () => {
+    document.getElementById("nombre").value = "Tarea válida";
+    document.getElementById("descripcion").value = "Una descripción suficientemente larga";
+    document.getElementById("asignadoA").value = "Jennyfer Choque";
+    document.getElementById("fechaEntrega").value = "2026-12-01";
+    document.getElementById("estado").value = "TODO";
+
+    esperar(validateTaskForm() === true, "debería ser válido");
+});
+
+// --- Ejecutar y dejar la sesión como estaba ---
+ejecutarPruebas().finally(() => {
+    if (copiaSesion === null) {
+        sessionStorage.removeItem(CLAVE_SESION);
+    } else {
+        sessionStorage.setItem(CLAVE_SESION, copiaSesion);
+    }
+});
