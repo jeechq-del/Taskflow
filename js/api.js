@@ -18,6 +18,12 @@ class ApiError extends Error {
 async function request(ruta, opciones = {}) {
     const headers = { "Content-Type": "application/json", ...opciones.headers };
 
+    // Si hay sesión, mandamos el token para que el backend sepa quién es el usuario
+    const token = obtenerToken();
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
     let response;
     try {
         response = await fetch(API_BASE_URL + ruta, { ...opciones, headers });
@@ -37,6 +43,12 @@ async function request(ruta, opciones = {}) {
         } catch (error) {
             datos = null;
         }
+    }
+
+    // 401 en una ruta protegida: el token no existe o expiró → volver al login
+    if (response.status === 401 && !ruta.startsWith("/auth")) {
+        borrarSesion();
+        window.location.href = "login.html?expirada=1";
     }
 
     if (!response.ok) {
@@ -74,8 +86,37 @@ function tareaParaApi(tarea) {
 // ----- Funciones que usa la aplicación -----
 
 const api = {
-    async getTasks() {
-        const tareas = await request("/tasks");
+    // ----- Autenticación -----
+    async login(email, password) {
+        const respuesta = await request("/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password }),
+        });
+        guardarSesion(respuesta);
+        return respuesta;
+    },
+
+    async register(fullName, email, password) {
+        const respuesta = await request("/auth/register", {
+            method: "POST",
+            body: JSON.stringify({ fullName, email, password }),
+        });
+        guardarSesion(respuesta);
+        return respuesta;
+    },
+
+    // ----- Tareas -----
+    // filtros es opcional: { estado: "DONE", busqueda: "informe" }
+    async getTasks(filtros = {}) {
+        const params = new URLSearchParams();
+        if (filtros.estado) {
+            params.append("status", filtros.estado);
+        }
+        if (filtros.busqueda) {
+            params.append("search", filtros.busqueda);
+        }
+        const consulta = params.toString() ? `?${params}` : "";
+        const tareas = await request(`/tasks${consulta}`);
         return tareas.map(tareaDesdeApi);
     },
 

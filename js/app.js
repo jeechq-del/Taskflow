@@ -26,9 +26,9 @@ class TaskManager {
         return this.tasks.find((task) => task.id === taskId);
     }
 
-    // Trae las tareas desde la base de datos (GET)
-    async loadTasks() {
-        this.tasks = await this.api.getTasks();
+    // Trae las tareas desde la base de datos (GET), con filtros opcionales
+    async loadTasks(filtros = {}) {
+        this.tasks = await this.api.getTasks(filtros);
         return this.tasks;
     }
 
@@ -70,7 +70,8 @@ class TaskManager {
         contenedor.innerHTML = "";
 
         if (this.tasks.length === 0) {
-            contenedor.innerHTML = `<p class="text-center text-muted">No hay tareas todavía.</p>`;
+            const mensaje = hayFiltros() ? "No hay tareas que coincidan con los filtros." : "No hay tareas todavía.";
+            contenedor.innerHTML = `<p class="text-center text-muted">${mensaje}</p>`;
             return;
         }
 
@@ -81,6 +82,23 @@ class TaskManager {
 }
 
 const taskManager = new TaskManager();
+
+// Filtros activos de la lista (vacíos = mostrar todo)
+const filtros = { estado: "", busqueda: "" };
+
+function hayFiltros() {
+    return filtros.estado !== "" || filtros.busqueda !== "";
+}
+
+// Después de crear/editar: si hay filtros, pedimos la lista otra vez al backend
+// para mostrar solo las tareas que cumplen el filtro
+async function refrescarLista() {
+    if (hayFiltros()) {
+        await cargarTareas();
+    } else {
+        taskManager.render();
+    }
+}
 
 // Evita que el texto escrito por el usuario se interprete como HTML
 function escaparHtml(texto) {
@@ -296,8 +314,8 @@ async function guardarTarea(event) {
         }
         // Solo llegamos aquí si el backend respondió con éxito
         ponerCargando(btnGuardar, false);
-        taskManager.render();
         salirModoEdicion();
+        await refrescarLista();
         mostrarToast(creando ? "Tarea creada correctamente." : "Tarea actualizada correctamente.");
     } catch (error) {
         ponerCargando(btnGuardar, false);
@@ -318,7 +336,7 @@ async function clicEnLista(event) {
         if (boton && boton.classList.contains("btn-completar")) {
             ponerCargando(boton, true, "Guardando...");
             await taskManager.updateTask(id, "DONE");
-            taskManager.render();
+            await refrescarLista();
             mostrarToast("Tarea marcada como hecha.");
             return;
         }
@@ -364,7 +382,7 @@ async function cargarTareas() {
         </div>`;
 
     try {
-        await taskManager.loadTasks(); // GET
+        await taskManager.loadTasks(filtros); // GET
         taskManager.render();
     } catch (error) {
         // Por ejemplo, el backend está apagado: lo mostramos en lugar de la lista
@@ -381,12 +399,43 @@ async function cargarTareas() {
 }
 
 function iniciarApp() {
+    // Sin sesión no se puede ver la lista: vamos al login
+    const sesion = obtenerSesion();
+    if (!sesion) {
+        window.location.href = "login.html";
+        return;
+    }
+    document.getElementById("nombreUsuario").textContent = sesion.fullName;
+    document.getElementById("btnCerrarSesion").addEventListener("click", cerrarSesion);
+
     document.getElementById("formTarea").addEventListener("submit", guardarTarea);
     // ocultamos los errores al escribir
     document.getElementById("formTarea").addEventListener("input", () => {
         mostrarErrores([]);
         limpiarCamposInvalidos();
     });
+    // Filtros: el estado se aplica al cambiar; la búsqueda espera a que dejes de escribir
+    let temporizadorBusqueda = null;
+    document.getElementById("filtroEstado").addEventListener("change", (event) => {
+        filtros.estado = event.target.value;
+        cargarTareas();
+    });
+    document.getElementById("filtroBusqueda").addEventListener("input", (event) => {
+        clearTimeout(temporizadorBusqueda);
+        temporizadorBusqueda = setTimeout(() => {
+            filtros.busqueda = event.target.value.trim();
+            cargarTareas();
+        }, 400);
+    });
+    document.getElementById("btnLimpiarFiltros").addEventListener("click", () => {
+        clearTimeout(temporizadorBusqueda);
+        document.getElementById("filtroEstado").value = "";
+        document.getElementById("filtroBusqueda").value = "";
+        filtros.estado = "";
+        filtros.busqueda = "";
+        cargarTareas();
+    });
+
     // un solo addEventListener en #listaTareas para todas las tarjetas
     document.getElementById("listaTareas").addEventListener("click", clicEnLista);
     cargarTareas();

@@ -25,3 +25,7 @@ body {
     background-color: #d1e7dd;
     border-color: #198754;
   }
+/* La tarjeta del login no es clicable */
+.card-auth {
+    cursor: default;
+}
