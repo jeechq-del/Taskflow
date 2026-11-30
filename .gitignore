@@ -1,14 +1,6 @@
-# Backend (Maven / IDE)
-backend/target/
-backend/.mvn/wrapper/maven-wrapper.jar
-*.class
-*.log
+# Editores
 .idea/
-*.iml
 .vscode/
-.classpath
-.project
-.settings/
 
 # Variables de entorno / secretos
 .env
@@ -16,3 +8,4 @@ backend/.mvn/wrapper/maven-wrapper.jar
 
 # Sistema
 .DS_Store
+Thumbs.db
