@@ -6,22 +6,22 @@ body {
     cursor: pointer;
   }
 /* Colores de las tarjetas según su estado */
-  .card[data-estado="POR HACER"] {
+  .card[data-estado="TODO"] {
     background-color: #e9ecef;
     border-color: #adb5bd;
   }
 
-  .card[data-estado="EN PROCESO"] {
+  .card[data-estado="IN_PROGRESS"] {
     background-color: #fff3cd;
     border-color: #ffc107;
   }
 
-  .card[data-estado="REVISIÓN"] {
+  .card[data-estado="REVIEW"] {
     background-color: #cff4fc;
     border-color: #0dcaf0;
   }
 
-  .card[data-estado="HECHO"] {
+  .card[data-estado="DONE"] {
     background-color: #d1e7dd;
     border-color: #198754;
   }
